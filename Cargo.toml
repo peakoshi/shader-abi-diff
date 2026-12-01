@@ -1,0 +1,22 @@
+[package]
+name = "shader-abi-diff"
+version = "0.1.0"
+edition = "2024"
+authors = ["Peakoshi"]
+homepage = "https://github.com/peakoshi"
+description = "Diff entry-point SPIR-V resource layouts and specialization constants in CI"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+keywords = ["spirv", "shader", "reflection", "abi"]
+categories = ["graphics", "command-line-utilities"]
+include = ["/src", "/examples", "/tests", "/README.md", "/LICENSE-*"]
+
+[lib]
+name = "shader_abi_diff"
+path = "src/lib.rs"
+
+[[bin]]
+name = "shader-abi-diff"
+path = "src/main.rs"
+
+[dependencies]
