@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, fmt, str::FromStr};
+use std::{collections::BTreeMap, fmt, str::FromStr, sync::Arc};
 
 /// Numeric SPIR-V execution model. Vendor and future models retain their numbers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -58,14 +58,14 @@ impl FromStr for Stage {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct EntryPoint {
     pub stage: Stage,
-    pub name: String,
+    pub name: Arc<str>,
 }
 
 impl EntryPoint {
     pub fn new(stage: Stage, name: impl Into<String>) -> Self {
         Self {
             stage,
-            name: name.into(),
+            name: Arc::from(name.into()),
         }
     }
 }

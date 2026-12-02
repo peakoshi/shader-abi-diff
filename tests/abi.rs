@@ -689,6 +689,70 @@ fn implicit_workgroup_size_and_debug_ignored_references() {
 }
 
 #[test]
+fn bounds_entry_names_by_utf8_bytes() {
+    let max_name = "é".repeat(512);
+    let mut w = Words::new(V16);
+    w.entry(5, 20, &max_name, &[]);
+    preamble(&mut w);
+    begin(&mut w, 20, 21);
+    end(&mut w);
+    let module = Module::from_words(&w.0).unwrap();
+    let entry = module.entry_points().next().unwrap();
+    assert_eq!(*entry, EntryPoint::new(Stage::COMPUTE, max_name.clone()));
+    let snapshot = module.snapshot().unwrap();
+    let changes = diff(&snapshot, &AbiSnapshot::default());
+    let [PathPart::Entry(removed)] = changes[0].path.as_slice() else {
+        panic!("expected the removed entry");
+    };
+    assert!(std::sync::Arc::ptr_eq(&entry.name, &removed.name));
+
+    let mut w = Words::new(V16);
+    w.entry(5, 20, &(max_name + "a"), &[]);
+    preamble(&mut w);
+    begin(&mut w, 20, 21);
+    end(&mut w);
+    let err = Module::from_words(&w.0).err().expect("oversized name");
+    assert!(err.to_string().contains("entry name exceeds 1024 bytes"));
+    assert!(err.word_offset().is_some());
+}
+
+#[test]
+fn shader_record_buffer_errors_for_the_entry_that_uses_it() {
+    let mut w = Words::new(V16);
+    w.entry(5316, 20, "hit", &[5]);
+    w.entry(5317, 30, "miss", &[]);
+    w.op(71, &[3, 2]); // Block
+    w.offset(3, 0, 16);
+    preamble(&mut w);
+    w.op(22, &[6, 32]);
+    w.op(30, &[3, 6]);
+    w.op(32, &[4, 5343, 3]);
+    w.op(59, &[4, 5, 5343]);
+    begin(&mut w, 20, 21);
+    end(&mut w);
+    begin(&mut w, 30, 31);
+    end(&mut w);
+    let module = Module::from_words(&w.0).unwrap();
+    assert!(
+        module
+            .snapshot()
+            .unwrap_err()
+            .to_string()
+            .contains("shader record buffers")
+    );
+    assert!(
+        module
+            .snapshot_entry(&EntryPoint::new(Stage(5316), "hit"))
+            .is_err()
+    );
+    assert!(
+        module
+            .snapshot_entry(&EntryPoint::new(Stage(5317), "miss"))
+            .is_ok()
+    );
+}
+
+#[test]
 fn unsupported_used_resources_error_without_poisoning_other_entry_selections() {
     let mut w = Words::new(V16);
     w.entry(5, 20, "main", &[5]);

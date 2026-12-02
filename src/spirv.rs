@@ -11,10 +11,12 @@ mod uses;
 const MAGIC: u32 = 0x0723_0203;
 /// Maximum binary module size accepted by the library and CLI.
 pub const MAX_MODULE_BYTES: usize = 16 * 1024 * 1024;
+const MAX_ENTRY_NAME_BYTES: usize = 1024;
 const UNIFORM_CONSTANT: u32 = 0;
 const UNIFORM: u32 = 2;
 const PUSH_CONSTANT: u32 = 9;
 const STORAGE_BUFFER: u32 = 12;
+const SHADER_RECORD_BUFFER: u32 = 5343;
 
 type Id = u32;
 type Member = (Id, u32);
@@ -521,7 +523,7 @@ impl Parser {
         match (op, args) {
             (11, [id, name @ ..]) if !name.is_empty() => {
                 self.define(*id)?;
-                let (name, count) = string(name)?;
+                let (name, count) = string(name, usize::MAX)?;
                 if count != args.len() - 1 {
                     return Err(operand_count(op));
                 }
@@ -536,7 +538,7 @@ impl Parser {
             }
             (15, [stage, function, name @ ..]) if !name.is_empty() => {
                 self.check_id(*function)?;
-                let (name, count) = string(name)?;
+                let (name, count) = string(name, MAX_ENTRY_NAME_BYTES)?;
                 let interface = args[2 + count..].to_vec();
                 let key = EntryPoint::new(Stage(*stage), name);
                 match self.module.entries.entry(key) {
@@ -762,20 +764,24 @@ fn at_word(word: usize, mut error: Error) -> Error {
     error
 }
 
-fn string(words: &[u32]) -> Result<(String, usize), Error> {
+fn string(words: &[u32], max_bytes: usize) -> Result<(String, usize), Error> {
     let mut bytes = Vec::new();
     for (index, word) in words.iter().enumerate() {
         let chunk = word.to_le_bytes();
-        if let Some(end) = chunk.iter().position(|byte| *byte == 0) {
+        let terminator = chunk.iter().position(|byte| *byte == 0);
+        let end = terminator.unwrap_or(chunk.len());
+        if bytes.len() + end > max_bytes {
+            return Err(Error::new(format!("entry name exceeds {max_bytes} bytes")));
+        }
+        bytes.extend_from_slice(&chunk[..end]);
+        if terminator.is_some() {
             if chunk[end..].iter().any(|byte| *byte != 0) {
                 return Err(Error::new("nonzero padding after entry name"));
             }
-            bytes.extend_from_slice(&chunk[..end]);
             let name =
                 String::from_utf8(bytes).map_err(|_| Error::new("entry name is not UTF-8"))?;
             return Ok((name, index + 1));
         }
-        bytes.extend_from_slice(&chunk);
     }
     Err(Error::new("entry name has no null terminator"))
 }

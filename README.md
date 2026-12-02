@@ -26,12 +26,14 @@ New entry points and specialization IDs are compatible. Other reflected changes 
 
 ## Reflection coverage
 
-- SPIR-V 1.0 through 1.6, with either binary byte order. Resources come from each entry's declared interface and static call tree.
+- SPIR-V 1.0 through 1.6, with either binary byte order and entry names up to 1024 UTF-8 bytes. Resources come from each entry's declared interface and static call tree.
 - Uniform and storage buffers, samplers, sampled and storage images, combined image samplers, texel buffers, input attachments, and acceleration structures. Descriptor arrays retain their dimensions.
 - Explicit `Offset`, `ArrayStride`, `MatrixStride`, and matrix major order, including decorations applied via groups. Layouts include nested fields and push constant blocks. Sizes count occupied bytes through the final element and exclude trailing padding. A storage buffer with a runtime array reports its fixed prefix.
 - Scalar `OpSpecConstantTrue`, `OpSpecConstantFalse`, and `OpSpecConstant` defaults up to 64 bits. Reachability follows composites, specialization expressions, array lengths, and `OpExecutionModeId`. Legacy `WorkgroupSize` constants are included for compute, task, and mesh entries. Layout array lengths must be literal constants or direct scalar specialization constants.
 
 Use the tool on validated Vulkan-style SPIR-V. It covers the reflected resource ABI above. Pipeline I/O, execution modes themselves, access synchronization, shader semantics, descriptor aliasing, heaps, and untyped resources are outside this scope. Core function operands are filtered for literals. Unknown extension instructions are scanned conservatively and can over-report references. Explicit layout walks reject cycles, nesting deeper than 48 types, and expansions beyond the node budget.
+
+Reflection returns an unsupported resource error for entries that use shader record buffers (`shaderRecordEXT`).
 
 See the [SPIR-V specification](https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html) and [Vulkan shader interfaces](https://docs.vulkan.org/spec/latest/chapters/interfaces.html) for the binary and resource definitions.
 

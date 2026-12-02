@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, BTreeSet, btree_map::Entry};
 use crate::{EntryAbi, EntryPoint, SpecConstant, Stage};
 
 use super::{
-    Budget, EntryDecl, Error, Id, Module, PUSH_CONSTANT, STORAGE_BUFFER, Type, UNIFORM,
-    UNIFORM_CONSTANT, operand_count,
+    Budget, EntryDecl, Error, Id, Module, PUSH_CONSTANT, SHADER_RECORD_BUFFER, STORAGE_BUFFER,
+    Type, UNIFORM, UNIFORM_CONSTANT, operand_count,
 };
 
 pub(super) fn record_references(
@@ -186,6 +186,11 @@ impl Module {
                             return Err(Error::new("push constants require a fixed byte extent"));
                         }
                         abi.push_constant = Some(layout);
+                    }
+                    SHADER_RECORD_BUFFER => {
+                        return Err(Error::new(
+                            "shader record buffers are outside the supported binding model",
+                        ));
                     }
                     _ => {
                         if self
