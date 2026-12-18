@@ -1,26 +1,47 @@
 # shader-abi-diff
 
-Catch SPIR-V resource ABI changes before they break the host pipeline. The Rust library and CLI use only the standard library.
+[![crates.io](https://img.shields.io/crates/v/shader-abi-diff.svg)](https://crates.io/crates/shader-abi-diff)
+[![docs.rs](https://img.shields.io/docsrs/shader-abi-diff)](https://docs.rs/shader-abi-diff)
+[![CI](https://github.com/peakoshi/shader-abi-diff/actions/workflows/ci.yml/badge.svg)](https://github.com/peakoshi/shader-abi-diff/actions/workflows/ci.yml)
 
-```sh
-cargo install --path . --locked
-shader-abi-diff snapshot old.spv --entry main --stage compute
-shader-abi-diff diff old.spv new.spv --entry main --stage compute
-```
+Flag changed SPIR-V buffer layouts, descriptor bindings, push constant blocks, and specialization constant defaults in CI before they break host code. The Rust library and CLI use only the standard library.
 
-Omit both selection options to compare every entry. The stage is a name such as `vertex`, `fragment`, or `compute`, or a numeric SPIR-V execution model. The canonical snapshot is a versioned UTF-8 text file for review or archival. The CLI reads compiled SPIR-V binaries for both commands.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/abi-diff-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/abi-diff-light.png">
+  <img alt="SPIR-V uniform block offset change from 16 to 20 caught by shader-abi-diff" src="docs/abi-diff-light.png" width="100%">
+</picture>
+
+## Example output
 
 ```text
 breaking: entry compute "main" / descriptor set 0 binding 2 / block / member[1] / offset: 16 -> 20
 ```
 
-Run the same comparison against synthetic word streams with `cargo run --example ci_gate`.
+Run that exact comparison against synthetic SPIR-V word streams without external fixtures:
+
+```sh
+cargo run --example ci_gate
+```
 
 | Exit | Meaning |
 | --- | --- |
 | 0 | Snapshot succeeded or the diff contains no breaking changes |
 | 1 | Breaking ABI changes |
 | 2 | Usage, I/O, malformed input, or unsupported reflection error |
+
+## Install and run in CI
+
+```sh
+cargo install shader-abi-diff
+# or from a local checkout:
+cargo install --path . --locked
+
+shader-abi-diff snapshot old.spv --entry main --stage compute
+shader-abi-diff diff old.spv new.spv --entry main --stage compute
+```
+
+Omit `--entry` and `--stage` to compare every entry point in the module. The stage is a name such as `vertex`, `fragment`, or `compute`, or a numeric SPIR-V execution model. The canonical snapshot is a versioned UTF-8 text file for review or archival. Both CLI commands read compiled SPIR-V binaries.
 
 New entry points and specialization IDs are compatible. Other reflected changes are breaking, including changed specialization defaults and descriptor additions or removals. A binding move appears as a removal and an addition. The snapshot keys fields by zero-based member index and omits debug names, result IDs, and the generator ID.
 
