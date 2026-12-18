@@ -688,6 +688,43 @@ fn implicit_workgroup_size_and_debug_ignored_references() {
     );
 }
 
+fn shared_workgroup_spec_ids(second_x_default: u32) -> Vec<u32> {
+    let mut w = Words::new(V16);
+    w.entry(5, 20, "main", &[]);
+    w.op(331, &[20, 38, 7, 8, 9]); // LocalSizeId
+    w.op(71, &[7, 1, 1]);
+    w.op(71, &[8, 1, 2]);
+    w.op(71, &[16, 1, 1]);
+    w.op(71, &[17, 1, 2]);
+    preamble(&mut w);
+    w.op(21, &[3, 32, 0]);
+    w.op(23, &[4, 3, 3]);
+    w.op(50, &[3, 7, 4]);
+    w.op(50, &[3, 8, 2]);
+    w.op(43, &[3, 9, 1]);
+    w.op(50, &[3, 16, second_x_default]);
+    w.op(50, &[3, 17, 2]);
+    w.op(51, &[4, 18, 16, 17, 9]);
+    begin(&mut w, 20, 21);
+    w.op(83, &[4, 22, 18]); // OpCopyObject
+    end(&mut w);
+    w.0
+}
+
+// Front ends emit this shape for a shader that sets `local_size_x_id` and also reads
+// `gl_WorkGroupSize` when targeting SPIR-V 1.6.
+#[test]
+fn constants_sharing_a_spec_id_merge_when_type_and_default_agree() {
+    let abi = snapshot(&shared_workgroup_spec_ids(4));
+    let specs = &abi.entries()[&main_entry()].spec_constants;
+    assert_eq!(specs.keys().copied().collect::<Vec<_>>(), [1, 2]);
+    assert_eq!(specs[&1].scalar, Scalar::Unsigned(32));
+    assert_eq!((specs[&1].default_bits, specs[&2].default_bits), (4, 2));
+
+    let conflict = error(&shared_workgroup_spec_ids(5)).to_string();
+    assert!(conflict.contains("SpecId 1"), "{conflict}");
+}
+
 #[test]
 fn bounds_entry_names_by_utf8_bytes() {
     let max_name = "é".repeat(512);

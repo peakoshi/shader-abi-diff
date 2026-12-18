@@ -232,15 +232,20 @@ impl Module {
         let (scalar, default_bits) = self
             .constant_bits(constant)
             .map_err(|error| Error::new(format!("SpecId {spec_id}: {error}")))?;
+        let value = SpecConstant {
+            scalar,
+            default_bits,
+        };
         match constants.entry(spec_id) {
             Entry::Vacant(entry) => {
-                entry.insert(SpecConstant {
-                    scalar,
-                    default_bits,
-                });
+                entry.insert(value);
                 Ok(())
             }
-            Entry::Occupied(_) => Err(Error::new(format!("duplicate SpecId {spec_id}"))),
+            // Front ends repeat a SpecId, for example for LocalSizeId and gl_WorkGroupSize.
+            Entry::Occupied(entry) if *entry.get() == value => Ok(()),
+            Entry::Occupied(_) => Err(Error::new(format!(
+                "SpecId {spec_id} has conflicting types or defaults"
+            ))),
         }
     }
 }
