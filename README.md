@@ -18,7 +18,7 @@ Flag changed SPIR-V buffer layouts, descriptor bindings, push constant blocks, a
 breaking: entry compute "main" / descriptor set 0 binding 2 / block / member[1] / offset: 16 -> 20
 ```
 
-Run that exact comparison against synthetic SPIR-V word streams without external fixtures:
+From the root of a clone, run that comparison against synthetic SPIR-V word streams. No external fixtures are needed.
 
 ```sh
 cargo run --example ci_gate
@@ -31,6 +31,8 @@ cargo run --example ci_gate
 | 2 | Usage, I/O, malformed input, or unsupported reflection error |
 
 ## Install and run in CI
+
+Building the library or CLI requires Rust 1.88 or later.
 
 ```sh
 cargo install shader-abi-diff
